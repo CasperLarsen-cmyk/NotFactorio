@@ -38,7 +38,7 @@ public class TaskScheduler : MonoBehaviour
     {
         if (tasks.Count == 0) return null;
 
-        print($"{worker.gameObject.name} is found a job");
+        print($"{worker.gameObject.name} found a job");
         Task task = tasks[0];
         task.worker = worker;
         tasks.RemoveAt(0);
