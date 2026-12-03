@@ -1,0 +1,98 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SocialPlatforms;
+using UnityEngine.UI;
+
+public class RTSControls : MonoBehaviour
+{
+    public Transform hotbar;
+    public GameObject[] structurePrefabs;
+    int activeItem;
+
+    public GameObject[] spawnPrefabs;
+    
+    void Start()
+    {
+        SetActiveItem(0);
+    }
+
+    void Update()
+    {
+        foreach (var key in Keyboard.current.allKeys)
+        {
+            if (!key.wasPressedThisFrame) continue;
+            if (key.name.Length > 1) continue;
+
+            if (key.name == "1") SetActiveItem(0);
+            if (key.name == "2") SetActiveItem(1);
+            if (key.name == "3") SetActiveItem(2);
+            if (key.name == "4") SetActiveItem(3);
+            if (key.name == "5") SetActiveItem(4);
+            if (key.name == "6") SetActiveItem(5);
+            if (key.name == "7") SetActiveItem(6);
+            if (key.name == "8") SetActiveItem(7);
+            if (key.name == "9") SetActiveItem(8);
+            if (key.name == "0") SetActiveItem(9);
+        }
+    }
+
+    public void OnMouseLeft(InputValue input)
+    {
+        if (input.Get() != null) return;
+        var pos = GetTowerPos();
+
+    }
+
+    Vector2 dragStart = Vector2.zero;
+    public void OnMouseRight(InputValue input)
+    {
+        if (input.Get() == null)
+        {
+            if ((Mouse.current.position.value - dragStart).magnitude > Screen.dpi / 3) return;
+            var pos = GetCursorWorldPos();
+            TaskScheduler.I.ScheduleTask(new Task_Move(pos));
+        }
+        else
+        {
+            dragStart = Mouse.current.position.value;
+        }
+    }
+
+    Vector3 GetCursorWorldPos()
+    {
+        var plane = new Plane(Vector3.up, new Vector3(0, 0, 0));
+        var ray = Camera.main.ScreenPointToRay(Mouse.current.position.value);
+        plane.Raycast(ray, out var dist);
+        return ray.GetPoint(dist);
+    }
+
+    Vector3 GetTowerPos()
+    {
+        var ray = Camera.main.ScreenPointToRay(Mouse.current.position.value);
+        var tower = FindAnyObjectByType<TileGenerator>();
+        tower.GetComponent<Collider>().Raycast(ray, out var hitInfo, 1000);
+
+        if (hitInfo.point.y > -0.1f)
+        {
+            var gridPos = tower.GridPosFromWorldPos(hitInfo.point);
+            int r = tower.resourceMap[gridPos.y][gridPos.x];
+
+            var structure = Instantiate(structurePrefabs[activeItem]);
+            structure.transform.SetParent(tower.transform, true);
+            structure.transform.SetLocalPositionAndRotation(tower.transform.InverseTransformPoint(Vector3Int.FloorToInt(hitInfo.point) + new Vector3(0.5f, 0, 0.5f)), Quaternion.identity);
+            structure.GetComponent<Miner>().resource = Resources.I.resources[r];
+        }
+        return Vector3.zero;
+    }
+
+    void SetActiveItem(int index)
+    {
+        for (int i = 0; i < hotbar.childCount; i++)
+        {
+            if (i == index) hotbar.GetChild(i).GetComponent<Image>().color = Color.white;
+            else hotbar.GetChild(i).GetComponent<Image>().color = Color.grey;
+        }
+
+        activeItem = index;
+    }
+}
