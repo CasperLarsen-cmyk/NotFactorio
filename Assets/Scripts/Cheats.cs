@@ -5,6 +5,26 @@ using UnityEngine.InputSystem;
 
 public class Cheats : MonoBehaviour
 {
+    static Cheats _i;
+    public static Cheats I
+    {
+        get { return _i; }
+        set
+        {
+            if (_i == null) _i = value;
+            else
+            {
+                Debug.Log("Attempted creation of multiple " + _i.GetType().FullName + " Classes");
+                Destroy(value);
+            }
+        }
+    }
+
+    private void Awake()
+    {
+        I = this;
+    }
+
     readonly List<Cheat> cheatList = new();
 
     private void Start()
@@ -35,6 +55,11 @@ public class Cheats : MonoBehaviour
         //}
     }
 
+    public void AddCheat(Cheat cheat)
+    {
+        cheatList.Add(cheat);
+    }
+
     private void CheatRegenTiles()
     {
         print("Regenerating terrain");
@@ -59,7 +84,7 @@ public class Cheats : MonoBehaviour
     }
 }
 
-class Cheat {
+public class Cheat {
     public int codePos;
     public string code;
     public Action cheat;

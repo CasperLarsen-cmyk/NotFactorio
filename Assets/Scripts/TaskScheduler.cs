@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Unity.VisualScripting.FullSerializer;
 using UnityEngine;
@@ -50,6 +51,21 @@ public class TaskScheduler : MonoBehaviour
         tasks.Add(task);
         return true;
     }
+
+    public int PurgeDeliveriesTo(Inventory destination)
+    {
+        int c = 0;
+        for (int i = tasks.Count - 1; i >= 0; i--)
+        {
+            Task task = tasks[i];
+            if (typeof(Task) == typeof(Task_DeliverItem) && task.destination == destination)
+            {
+                tasks.RemoveAt(i);
+                c++;
+            }
+        }
+        return c;
+    }
 }
 
 abstract public class Task
@@ -92,8 +108,6 @@ class Task_DeliverItem : Task
     {
         this.destination = destination;
         this.destinationSlot = destinationSlot;
-        //this.source = source;// Find these *somehow*
-        //this.sourceSlot = sourceSlot;
     }
 
     public Task_DeliverItem(Inventory destination, int destinationSlot, Inventory source, int sourceSlot)
@@ -104,9 +118,11 @@ class Task_DeliverItem : Task
         this.sourceSlot = sourceSlot;
     }
 
+    int moveAmount = 0;
     int carrying;
     int carryMax = 6;
 
+    const int PH_START = 0;
     const int PH_PICKUP = 1;
     const int PH_DELIVER = 2;
 
@@ -116,45 +132,58 @@ class Task_DeliverItem : Task
     {
         switch (PH)
         {
-            case 0:
-                worker.GoTo(source.transform.position);
-                destination.slots[destinationSlot].scheduled = false;
-                destination.slots[destinationSlot].count_arriving += carryMax;
-                source.slots[sourceSlot].count_reserved += carryMax;
-                PH++;
+            case PH_START:
+                if (!source)
+                {
+                    Item item = destination.slots[destinationSlot].item;
+                    var srcs = UnityEngine.Object.FindObjectsByType<Inventory>();
+                    for (int i = 0; !source && i < srcs.Length; i++)
+                    {
+                        for (int j = 0; !source && j < srcs[i].slots.Count; j++)
+                        {
+                            var slot = srcs[i].slots[j];
+                            if (slot.item.ID == item.ID && (slot.config & Slot.CFG_PROVIDER) != 0)
+                            {
+                                source = srcs[i];
+                                sourceSlot = j;
+                            }
+                        }
+                    }
+                    if (!source) PH = -1;
+                }
+                if (source)
+                {
+                    moveAmount = Math.Min(destination.slots[destinationSlot].FreeSpace(), carryMax);
+                    worker.GoTo(source.transform.position);
+                    source.slots[sourceSlot].count_reserved += moveAmount;
+                    destination.slots[destinationSlot].count_arriving += moveAmount;
+                    //destination.slots[destinationSlot].scheduled = false;
+                    PH++;
+                }
                 break;
             case PH_PICKUP:
                 if (worker.AtDest())
                 {
-                    carrying = Mathf.Min(source.slots[sourceSlot].count_current, carryMax);
-                    source.slots[sourceSlot].count_current -= carrying;
-                    source.slots[sourceSlot].count_reserved -= carryMax;
-                    
+                    carrying = Math.Min(source.slots[sourceSlot].count_current, moveAmount);
                     worker.GoTo(destination.transform.position);
-                    destination.slots[destinationSlot].count_arriving -= carryMax - carrying;
+                    source.slots[sourceSlot].count_current -= carrying;
+                    source.slots[sourceSlot].count_reserved -= moveAmount;
+                    destination.slots[destinationSlot].count_arriving -= moveAmount - carrying;
                     PH++;
-                }
-                else
-                {
-                    //Check obstructions or something
                 }
                 break;
             case PH_DELIVER:
                 if (worker.AtDest())
                 {
-                    carrying = Mathf.Min(source.slots[sourceSlot].count_current, carryMax);
                     destination.slots[destinationSlot].count_current += carrying;
                     destination.slots[destinationSlot].count_arriving -= carrying;
-
+                    carrying = 0;
                     PH++;
-                }
-                else
-                {
-                    //Check obstructions or something
                 }
                 break;
             default:
                 worker.TaskCompleted();
+                destination.slots[destinationSlot].scheduled = false;
                 break;
         }
     }

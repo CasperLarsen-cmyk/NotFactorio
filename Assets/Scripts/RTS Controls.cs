@@ -1,6 +1,6 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SocialPlatforms;
 using UnityEngine.UI;
 
 public class RTSControls : MonoBehaviour
@@ -10,9 +10,12 @@ public class RTSControls : MonoBehaviour
     int activeItem;
 
     public GameObject[] spawnPrefabs;
+    public Color[] colors;
     
     void Start()
     {
+        colors = new Color[hotbar.childCount];
+        for (int i = 0; i < hotbar.childCount; i++) colors[i] = hotbar.GetChild(i).GetComponent<Image>().color;
         SetActiveItem(0);
     }
 
@@ -39,8 +42,29 @@ public class RTSControls : MonoBehaviour
     public void OnMouseLeft(InputValue input)
     {
         if (input.Get() != null) return;
-        var pos = GetTowerPos();
+        var pos = GetTowerPos(out bool hit, out var tower);
+        print(pos);
+        print(hit);
+        print(tower);
 
+        if (hit)
+        {
+            var gridPos = tower.GridPosFromWorldPos(pos);
+            int r = tower.resourceMap[gridPos.y][gridPos.x];
+
+            GameObject go;
+            switch (activeItem)
+            {
+                case 0:
+                    if (r < 0) break;
+                    go = SpawnObject(structurePrefabs[activeItem], tower.transform, pos);
+                    go.GetComponent<Miner>().resource = Resources.I.resources[r];
+                    break;
+                default:
+                    go = SpawnObject(structurePrefabs[activeItem], tower.transform, pos);
+                    break;
+            }
+        }
     }
 
     Vector2 dragStart = Vector2.zero;
@@ -66,31 +90,43 @@ public class RTSControls : MonoBehaviour
         return ray.GetPoint(dist);
     }
 
-    Vector3 GetTowerPos()
+    Vector3 GetTowerPos(out bool hit, out TileGenerator tower)
     {
         var ray = Camera.main.ScreenPointToRay(Mouse.current.position.value);
-        var tower = FindAnyObjectByType<TileGenerator>();
-        tower.GetComponent<Collider>().Raycast(ray, out var hitInfo, 1000);
-
-        if (hitInfo.point.y > -0.1f)
+        var towers = FindObjectsByType<TileGenerator>();
+        for (int i = 0; i < towers.Length; i++)
         {
-            var gridPos = tower.GridPosFromWorldPos(hitInfo.point);
-            int r = tower.resourceMap[gridPos.y][gridPos.x];
-
-            var structure = Instantiate(structurePrefabs[activeItem]);
-            structure.transform.SetParent(tower.transform, true);
-            structure.transform.SetLocalPositionAndRotation(tower.transform.InverseTransformPoint(Vector3Int.FloorToInt(hitInfo.point) + new Vector3(0.5f, 0, 0.5f)), Quaternion.identity);
-            structure.GetComponent<Miner>().resource = Resources.I.resources[r];
+            towers[i].GetComponent<Collider>().Raycast(ray, out var hitInfo, 1000);
+            if (hitInfo.point.y >= -0.1)
+            {
+                hit = true;
+                tower = towers[i];
+                return hitInfo.point;
+            }
         }
+
+        hit = false;
+        tower = null;
         return Vector3.zero;
+    }
+
+    GameObject SpawnObject(GameObject prefab, Transform parent, Vector3 worldPos)
+    {
+        var structure = Instantiate(prefab);
+        structure.transform.SetParent(parent, true);
+        structure.transform.SetLocalPositionAndRotation(parent.InverseTransformPoint(Vector3Int.FloorToInt(worldPos) + new Vector3(0.5f, 0, 0.5f)), Quaternion.identity);
+        return structure;
     }
 
     void SetActiveItem(int index)
     {
         for (int i = 0; i < hotbar.childCount; i++)
         {
-            if (i == index) hotbar.GetChild(i).GetComponent<Image>().color = Color.white;
-            else hotbar.GetChild(i).GetComponent<Image>().color = Color.grey;
+            Color col;
+            if (i == index) col = Color.white;
+            else col = Color.grey;
+
+            hotbar.GetChild(i).GetComponent<Image>().color = colors[i] * col;
         }
 
         activeItem = index;

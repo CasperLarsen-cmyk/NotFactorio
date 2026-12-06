@@ -3,6 +3,8 @@ using UnityEngine.AI;
 
 public class DroneController : MonoBehaviour
 {
+    static int ID = 0;
+
     public GameObject outline;
     public NavMeshAgent nav;
     Task task;
@@ -10,6 +12,8 @@ public class DroneController : MonoBehaviour
     void Start()
     {
         nav = GetComponent<NavMeshAgent>();
+        gameObject.name = $"Drone_{ID,2}";
+        ID++;
     }
 
     // Update is called once per frame
@@ -36,6 +40,12 @@ public class DroneController : MonoBehaviour
     {
         nav.ResetPath();
         task = null;
+    }
+
+    public GameObject GetDestination()
+    {
+        if (task != null && task.destination != null) return task.destination.gameObject;
+        return null;
     }
     
     public void SetOutline(bool active)
